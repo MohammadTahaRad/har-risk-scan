@@ -82,6 +82,16 @@ class HarRiskScanTests(unittest.TestCase):
                 data["log"]["entries"][0]["request"]["postData"] = body
                 self.assertEqual(len(scan_har(data)["findings"]), 1)
 
+    def test_additional_credential_names(self):
+        for header in ("X-OTP", "Private-Key", "Webhook-Secret", "Session-Token"):
+            with self.subTest(header=header):
+                data = sample()
+                data["log"]["entries"][0]["request"]["headers"] = [
+                    {"name": header, "value": SECRET}]
+                report = scan_har(data)
+                self.assertEqual(len(report["findings"]), 1)
+                self.assertNotIn(SECRET, json.dumps(report))
+
     def test_empty_sensitive_values_are_ignored(self):
         data = sample()
         data["log"]["entries"][0]["request"]["headers"] = [
