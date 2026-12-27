@@ -15,7 +15,7 @@ SENSITIVE_NAMES = {
     "password", "passwd", "secret", "clientsecret", "session", "sessionid",
     "csrftoken", "xcsrftoken", "xsrftoken", "xxsrftoken", "key", "code",
     "signature", "xamzsignature", "xgoogsignature",
-    "otp", "onetimepassword", "privatekey", "webhooksecret",
+    "otp", "xotp", "onetimepassword", "privatekey", "webhooksecret",
     "signingsecret", "sessiontoken", "bearertoken",
     "awssecretaccesskey", "encryptionkey",
 }
