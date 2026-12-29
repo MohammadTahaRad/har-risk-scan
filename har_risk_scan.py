@@ -25,6 +25,47 @@ def normalized_name(name):
     return re.sub(r"[-_\s]", "", name).lower()
 
 
+def multipart_fields(text, boundary):
+    """Return name/value pairs from a multipart body, or None if unparseable.
+
+    Only part names and whether a value is present matter to the caller;
+    values themselves are never reported.
+    """
+    if not boundary:
+        return None
+    delimiter = "--" + boundary
+    if delimiter not in text:
+        return None
+    fields = []
+    for part in text.split(delimiter)[1:]:
+        if part.startswith("--"):
+            break
+        if part.startswith("\r\n"):
+            part = part[2:]
+        elif part.startswith("\n"):
+            part = part[1:]
+        header, sep, value = part.partition("\r\n\r\n")
+        if not sep:
+            header, sep, value = part.partition("\n\n")
+        if not sep:
+            continue
+        name = None
+        for line in header.splitlines():
+            if line.lower().startswith("content-disposition:"):
+                match = re.search(r'name="([^"]*)"|name=([^;\s]+)', line)
+                if match:
+                    name = match.group(1) if match.group(1) is not None else match.group(2)
+                break
+        if name is None:
+            continue
+        if value.endswith("\r\n"):
+            value = value[:-2]
+        elif value.endswith("\n"):
+            value = value[:-1]
+        fields.append({"name": name, "value": value})
+    return fields
+
+
 def scan_har(data):
     """Return locations and rule names only; never include input values or URLs."""
     if not isinstance(data, dict) or not isinstance(data.get("log"), dict):
@@ -67,13 +108,26 @@ def scan_har(data):
         mime = body.get("mimeType", "")
         if not isinstance(mime, str):
             raise ValueError("Expected a MIME type")
-        mime = mime.split(";", 1)[0].strip().lower()
+        mime_parts = mime.split(";")
+        mime = mime_parts[0].strip().lower()
+        mime_params = {}
+        for part in mime_parts[1:]:
+            key, sep, value = part.partition("=")
+            if sep:
+                mime_params[key.strip().lower()] = value.strip().strip('"')
         if body.get("encoding"):
             reason = "encoded_body"
         elif mime == "application/x-www-form-urlencoded":
             check_pairs([{"name": k, "value": v} for k, v in parse_qsl(text)],
                         index, direction, "body.form")
             return
+        elif mime == "multipart/form-data":
+            fields = multipart_fields(text, mime_params.get("boundary", ""))
+            if fields is None:
+                reason = "invalid_multipart_body"
+            else:
+                check_pairs(fields, index, direction, "body.multipart")
+                return
         elif mime == "application/json" or mime.endswith("+json"):
             try:
                 pending = [json.loads(text)]
