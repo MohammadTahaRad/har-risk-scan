@@ -44,7 +44,9 @@ Example output for a capture containing an authorization header:
 - URL usernames/passwords and common credential parameters in query strings and fragments.
 - HAR `queryString` and request `postData.params` fields.
 - Nested JSON objects/arrays and URL-encoded request or response bodies.
-- Unsupported, encoded, or invalid JSON bodies are reported as uninspected, instead of silently treating them as checked.
+- `multipart/form-data` field names in request or response bodies.
+- XML bodies (`application/xml`, `text/xml`, and `+xml` types such as SOAP): sensitive element and attribute names, including namespaced ones.
+- Unsupported, encoded, or invalid JSON/XML/multipart bodies are reported as uninspected, instead of silently treating them as checked. XML bodies containing a `DOCTYPE` or `ENTITY` declaration are also reported as uninspected rather than parsed, to avoid entity-expansion attacks.
 
 Names are matched without case, hyphens, underscores, or whitespace. Generic names such as `key` and `code` can produce false positives; this is intentional for a pre-share check.
 

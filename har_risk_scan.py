@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
@@ -145,6 +146,30 @@ def scan_har(data):
                     elif isinstance(value, list):
                         pending.extend(value)
                 return
+        elif mime in ("application/xml", "text/xml") or mime.endswith("+xml"):
+            # DOCTYPE/ENTITY can trigger entity expansion in XML parsers;
+            # report such bodies as uninspected instead of parsing them.
+            if "<!DOCTYPE" in text or "<!ENTITY" in text:
+                reason = "unsafe_xml_body"
+            else:
+                try:
+                    root = ET.fromstring(text)
+                except ET.ParseError:
+                    reason = "invalid_xml_body"
+                else:
+                    for element in root.iter():
+                        tag = element.tag.rsplit("}", 1)[-1]
+                        if (normalized_name(tag) in SENSITIVE_NAMES
+                                and element.text and element.text.strip()):
+                            finding(index, direction, "body.xml",
+                                    "credential_field")
+                        for attr, value in element.attrib.items():
+                            attr = attr.rsplit("}", 1)[-1]
+                            if (value and normalized_name(attr)
+                                    in SENSITIVE_NAMES):
+                                finding(index, direction, "body.xml",
+                                        "credential_field")
+                    return
         else:
             # shortcut: structured bodies only; add other formats with regression tests.
             reason = "unsupported_body"
